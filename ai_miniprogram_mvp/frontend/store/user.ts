@@ -50,7 +50,11 @@ export const useUserStore = defineStore('user', {
       const data = await this.wechatLogin()
       this.token = data.access_token
       setToken(data.access_token)
-      await this.fetchUserInfo()
+      try {
+        await this.fetchUserInfo()
+      } catch (e) {
+        console.warn('[user] 静默登录后拉取用户资料失败', e)
+      }
     },
 
     /**
@@ -82,11 +86,13 @@ export const useUserStore = defineStore('user', {
       // 但存储可能被浏览器拦截（第三方 iframe / 隐身模式），所以内存里的值同样有效。
       const ACCOUNT_KEY = 'ai_app_preview_account'
       const account = payload?.account || getItem(ACCOUNT_KEY) || 'preview-demo-a'
-      setItem(ACCOUNT_KEY, account)
       const NICKNAME_KEY = `ai_app_nickname_${account}`
       if (payload?.nickname) {
         setItem(NICKNAME_KEY, payload.nickname)
       }
+      // 先落账号，再发登录请求：这样即使响应回来时存储被拦截、token 存不住，
+      // 后续请求也能靠 X-Preview-Account 头让后端恢复登录态。
+      setItem(ACCOUNT_KEY, account)
       const data = await previewLogin({
         account,
         nickname: payload?.nickname || getItem(NICKNAME_KEY) || undefined,
@@ -94,7 +100,13 @@ export const useUserStore = defineStore('user', {
       })
       this.token = data.access_token
       setToken(data.access_token)
-      await this.fetchUserInfo()
+      // 这一步失败不应该让整次登录失败：token 已经拿到，账号头也已经可用了，
+      // 用户资料可以在页面 onMounted 里再拉一次（个人中心/首页都会主动刷新）。
+      try {
+        await this.fetchUserInfo()
+      } catch (e) {
+        console.warn('[user] 登录成功，但获取用户资料失败，稍后重试', e)
+      }
       return data
     },
 
@@ -111,6 +123,8 @@ export const useUserStore = defineStore('user', {
     async reLoginIfPossible(): Promise<boolean> {
       const account = getItem('ai_app_preview_account')
       if (!account) return false
+      // 再次确认账号可见（内存 + 持久化尽力而为），确保后续请求能带头
+      setItem('ai_app_preview_account', account)
       try {
         const data = await previewLogin({ account })
         this.token = data.access_token

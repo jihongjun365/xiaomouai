@@ -11,6 +11,17 @@
 import { BASE_URL, REQUEST_TIMEOUT, STORAGE_KEYS } from './config'
 import { getItem, removeItem, setItem } from './storage'
 
+/**
+ * 预览模式下随每个请求额外带上的"演示账号"头。
+ *
+ * 背景：预览面板是第三方 iframe，浏览器可能直接拦截 localStorage，登录接口返回的 JWT
+ * 可能存不住，于是每个后续请求都没有 Authorization 而报 401（看起来就是"登录不上"）。
+ * 后端在 PREVIEW_MODE=true 时允许用这个头做兜底鉴权（仅认后端预置的演示账号），
+ * 这样即使浏览器把存储彻底禁掉，登录态依然有效。生产环境后端不认这个头。
+ */
+const PREVIEW_ACCOUNT_STORAGE_KEY = 'ai_app_preview_account'
+const PREVIEW_ACCOUNT_HEADER = 'X-Preview-Account'
+
 export interface ApiError {
   statusCode: number
   code: string
@@ -40,6 +51,9 @@ interface RequestOptions {
  * （store 依赖 request 发请求，request 又需要 store 的状态方法）。
  */
 let authRecoveryHandler: (() => Promise<boolean>) | null = null
+
+/** 防止 401 自动重登被并发/循环触发（见 401 分支说明）。 */
+let recoveryAttempted = false
 
 export function setAuthRecoveryHandler(handler: () => Promise<boolean>): void {
   authRecoveryHandler = handler
@@ -121,6 +135,11 @@ export function request<T = unknown>(options: RequestOptions): Promise<T> {
     if (token) {
       header.Authorization = `Bearer ${token}`
     }
+    // 预览模式兜底：即使 token 取不到，也把演示账号带上，后端据此恢复登录态
+    const previewAccount = getItem(PREVIEW_ACCOUNT_STORAGE_KEY)
+    if (previewAccount) {
+      header[PREVIEW_ACCOUNT_HEADER] = previewAccount
+    }
   }
 
   return new Promise<T>((resolve, reject) => {
@@ -138,15 +157,22 @@ export function request<T = unknown>(options: RequestOptions): Promise<T> {
         }
         const { code, message } = parseErrorMessage(res.data, `请求失败（${status}）`)
         if (status === 401) {
-          // token 失效/丢失：先给一次自动重登的机会（预览模式下用上次的演示账号重新换 JWT），
-          // 失败才跳登录页。这样即使存储被浏览器拦截、token 过期，也不会一进来就"被登出"。
-          // 具体重登逻辑由 store 通过 setAuthRecoveryHandler 注册进来，避免 request <-> store 循环依赖。
-          if (!skipAuthRedirect) {
+          // token 失效/丢失：先给**一次**自动重登的机会（预览模式下用上次的演示账号重新换 JWT），
+          // 失败才跳登录页。注意必须限次，否则 "重登 -> 仍然 401 -> 再重登" 会变成死循环
+          // （后端日志里会看到 preview-login 与 users/me 401 成对无限重复）。
+          if (!skipAuthRedirect && !recoveryAttempted) {
+            recoveryAttempted = true
             Promise.resolve(authRecoveryHandler ? authRecoveryHandler() : false)
               .then((restored) => {
                 if (!restored) redirectToLogin()
               })
               .catch(() => redirectToLogin())
+              .finally(() => {
+                // 5 秒后允许下一次恢复尝试（正常使用不会频繁触发）
+                setTimeout(() => {
+                  recoveryAttempted = false
+                }, 5000)
+              })
           }
           reject({ statusCode: status, code, message } as ApiError)
           return

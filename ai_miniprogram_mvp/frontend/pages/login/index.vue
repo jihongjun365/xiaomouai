@@ -103,7 +103,12 @@ async function handleWechatLogin() {
     setTimeout(goHome, 400)
   } catch (e) {
     console.error('[login] 登录失败', e)
-    uni.showToast({ title: '登录失败，请重试', icon: 'none' })
+    const detail = (e as { message?: string; errMsg?: string })?.message || (e as { errMsg?: string })?.errMsg
+    uni.showModal({
+      title: '登录失败',
+      content: `后端返回：${detail || '未知错误'}`,
+      showCancel: false,
+    })
   } finally {
     loading.value = false
   }
@@ -119,7 +124,13 @@ async function handlePreviewLogin(item: PreviewAccount) {
     setTimeout(goHome, 400)
   } catch (e) {
     console.error('[login] 演示账号登录失败', e)
-    uni.showToast({ title: '登录失败，请检查后端是否在运行', icon: 'none' })
+    // 把真实原因显示出来，避免只有一句笼统提示、排查时无从下手
+    const detail = (e as { message?: string; errMsg?: string })?.message || (e as { errMsg?: string })?.errMsg
+    uni.showModal({
+      title: '登录失败',
+      content: `后端返回：${detail || '未知错误'}\n请确认后端 http://127.0.0.1:8000 正在运行。`,
+      showCancel: false,
+    })
   } finally {
     loadingAccount.value = ''
   }
