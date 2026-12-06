@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}内容审核日志 - 运营管理后台{% endblock %}
+{% block content %}
+<h1 class="text-xl font-semibold mb-4">内容审核日志</h1>
+<p class="text-sm text-gray-500 mb-4">被拒绝（reject）的记录会用红色高亮，方便人工复核。</p>
+
+<form method="get" action="/admin/audit-logs" class="mb-4 flex gap-2 items-center">
+    <label class="text-sm text-gray-600" for="direction">方向</label>
+    <select id="direction" name="direction" class="border border-gray-300 rounded px-3 py-2">
+        <option value="" {% if not direction %}selected{% endif %}>全部</option>
+        {% for d in valid_directions %}
+        <option value="{{ d }}" {% if direction == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+    </select>
+    <label class="text-sm text-gray-600" for="audit_result">审核结果</label>
+    <select id="audit_result" name="audit_result" class="border border-gray-300 rounded px-3 py-2">
+        <option value="" {% if not audit_result %}selected{% endif %}>全部</option>
+        {% for r in valid_audit_results %}
+        <option value="{{ r }}" {% if audit_result == r %}selected{% endif %}>{{ r }}</option>
+        {% endfor %}
+    </select>
+    <button type="submit" class="bg-slate-800 hover:bg-slate-700 text-white rounded px-4 py-2">筛选</button>
+</form>
+
+<div class="bg-white rounded-lg shadow overflow-hidden">
+    <table class="w-full text-sm">
+        <thead class="bg-gray-100 text-gray-600">
+            <tr>
+                <th class="text-left px-4 py-2">时间</th>
+                <th class="text-left px-4 py-2">用户ID</th>
+                <th class="text-left px-4 py-2">内容类型</th>
+                <th class="text-left px-4 py-2">方向</th>
+                <th class="text-left px-4 py-2">审核结果</th>
+                <th class="text-left px-4 py-2">内容引用/摘要</th>
+                <th class="text-left px-4 py-2">拒绝原因</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr class="border-t border-gray-100 {% if log.audit_result == 'reject' %}bg-red-50{% endif %}">
+                <td class="px-4 py-2">{{ log.created_at }}</td>
+                <td class="px-4 py-2">
+                    <a class="text-cyan-600 hover:underline" href="/admin/users/{{ log.user_id }}">{{ log.user_id }}</a>
+                </td>
+                <td class="px-4 py-2">{{ log.content_type }}</td>
+                <td class="px-4 py-2">{{ log.direction }}</td>
+                <td class="px-4 py-2">
+                    {% if log.audit_result == "reject" %}
+                    <span class="text-red-600 font-semibold">拒绝</span>
+                    {% elif log.audit_result == "review" %}
+                    <span class="text-amber-600">待人工审核</span>
+                    {% else %}
+                    <span class="text-green-600">通过</span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-2 max-w-md break-words">{{ log.content_ref }}</td>
+                <td class="px-4 py-2 max-w-md break-words text-red-700">{{ log.reject_reason or "-" }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="px-4 py-6 text-center text-gray-400">暂无审核记录</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="mt-4 flex items-center justify-between text-sm text-gray-500">
+    <span>共 {{ total }} 条，当前第 {{ page }} 页</span>
+    <div class="flex gap-4">
+        {% if has_prev %}<a class="text-cyan-600 hover:underline" href="{{ prev_url }}">&larr; 上一页</a>{% else %}<span class="text-gray-300">&larr; 上一页</span>{% endif %}
+        {% if has_next %}<a class="text-cyan-600 hover:underline" href="{{ next_url }}">下一页 &rarr;</a>{% else %}<span class="text-gray-300">下一页 &rarr;</span>{% endif %}
+    </div>
+</div>
+{% endblock %}

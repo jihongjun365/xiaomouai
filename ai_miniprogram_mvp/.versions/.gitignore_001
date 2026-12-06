@@ -1,0 +1,27 @@
+# 依赖目录
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/*.egg-info/
+frontend/node_modules/
+frontend/unpackage/
+frontend/dist/
+
+# 环境变量与密钥（.env.example 保留，真实.env不应提交）
+backend/.env
+*.pem
+*.key
+*.p12
+
+# 本地预览模式产生的数据库与上传文件
+backend/preview.db
+backend/uploads/
+
+# 系统/编辑器文件
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 日志
+*.log

@@ -1,0 +1,35 @@
+{
+  "name": "ai-miniprogram-mvp-frontend",
+  "version": "1.0.0",
+  "description": "AI内容创作微信小程序前端 - 基于 Uni-app (Vue3 + TypeScript)，编译目标：微信小程序",
+  "private": true,
+  "scripts": {
+    "dev:mp-weixin": "UNI_INPUT_DIR=. uni -p mp-weixin",
+    "build:mp-weixin": "UNI_INPUT_DIR=. uni build -p mp-weixin",
+    "dev:h5": "UNI_INPUT_DIR=. uni -p h5",
+    "build:h5": "UNI_INPUT_DIR=. uni build -p h5",
+    "type-check": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-4030620241128001",
+    "@dcloudio/uni-components": "3.0.0-4030620241128001",
+    "@dcloudio/uni-h5": "3.0.0-4030620241128001",
+    "@dcloudio/uni-mp-weixin": "3.0.0-4030620241128001",
+    "pinia": "^2.1.7",
+    "uview-plus": "^3.3.14",
+    "vue": "^3.4.21"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "^3.4.8",
+    "@dcloudio/uni-automator": "3.0.0-4030620241128001",
+    "@dcloudio/uni-cli-shared": "3.0.0-4030620241128001",
+    "@dcloudio/vite-plugin-uni": "3.0.0-4030620241128001",
+    "@types/node": "^20.11.30",
+    "@vue/tsconfig": "^0.5.1",
+    "sass": "^1.72.0",
+    "typescript": "^5.4.5",
+    "vite": "^5.2.8",
+    "vue-tsc": "^1.8.27"
+  },
+  "note": "如使用 HBuilderX 打开本项目，可忽略 package.json 中的 CLI 构建脚本，直接通过 HBuilderX 的「运行 -> 运行到小程序模拟器 -> 微信开发者工具」即可；若使用命令行 CLI 方式，请先执行 npm install / pnpm install，详见 README.md"
+}

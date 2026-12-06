@@ -1,0 +1,29 @@
+/* ---------------------------------------------------------------
+ * 全局 SCSS 变量（uni.scss 会被 uni-app 编译器自动注入到每个页面的 <style> 中，
+ * 无需在各组件内手动 @import，但本项目部分组件仍显式引入以保证可读性）。
+ * --------------------------------------------------------------- */
+
+// 品牌主色（气泡、按钮等强调色），可根据实际 VI 规范调整
+$brand-color: #4a6cf7;
+$brand-color-light: #eef1ff;
+
+// 用户消息气泡 / AI 消息气泡颜色
+$bubble-user-bg: #4a6cf7;
+$bubble-user-color: #ffffff;
+$bubble-ai-bg: #ffffff;
+$bubble-ai-color: #1a1a1a;
+
+// 页面背景
+$uni-bg-color: #f5f6fa;
+$uni-bg-color-grey: #f5f6fa;
+
+// 文本颜色
+$uni-text-color: #1a1a1a;
+$uni-text-color-grey: #8a8a8a;
+
+// 边框
+$uni-border-color: #ebebeb;
+
+// 圆角
+$radius-base: 12px;
+$radius-small: 6px;

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}用户列表 - 运营管理后台{% endblock %}
+{% block content %}
+<h1 class="text-xl font-semibold mb-4">用户列表</h1>
+
+<form method="get" action="/admin/users" class="mb-4 flex gap-2">
+    <input
+        type="text"
+        name="keyword"
+        value="{{ keyword }}"
+        placeholder="按昵称或openid搜索"
+        class="border border-gray-300 rounded px-3 py-2 w-64 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+    >
+    <button type="submit" class="bg-slate-800 hover:bg-slate-700 text-white rounded px-4 py-2">搜索</button>
+</form>
+
+<div class="bg-white rounded-lg shadow overflow-hidden">
+    <table class="w-full text-sm">
+        <thead class="bg-gray-100 text-gray-600">
+            <tr>
+                <th class="text-left px-4 py-2">ID</th>
+                <th class="text-left px-4 py-2">昵称</th>
+                <th class="text-left px-4 py-2">openid</th>
+                <th class="text-left px-4 py-2">积分余额</th>
+                <th class="text-left px-4 py-2">状态</th>
+                <th class="text-left px-4 py-2">注册时间</th>
+                <th class="text-left px-4 py-2">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for user in users %}
+            <tr class="border-t border-gray-100">
+                <td class="px-4 py-2">{{ user.id }}</td>
+                <td class="px-4 py-2">{{ user.nickname or "-" }}</td>
+                <td class="px-4 py-2 font-mono text-xs">{{ user.openid }}</td>
+                <td class="px-4 py-2">{{ user.credit_balance }}</td>
+                <td class="px-4 py-2">
+                    {% if user.status == 1 %}
+                    <span class="text-green-600">正常</span>
+                    {% else %}
+                    <span class="text-gray-400">禁用</span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-2">{{ user.created_at }}</td>
+                <td class="px-4 py-2">
+                    <a href="/admin/users/{{ user.id }}" class="text-cyan-600 hover:underline">详情</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="px-4 py-6 text-center text-gray-400">暂无数据</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="mt-4 flex items-center justify-between text-sm text-gray-500">
+    <span>共 {{ total }} 条，当前第 {{ page }} 页</span>
+    <div class="flex gap-4">
+        {% if has_prev %}<a class="text-cyan-600 hover:underline" href="{{ prev_url }}">&larr; 上一页</a>{% else %}<span class="text-gray-300">&larr; 上一页</span>{% endif %}
+        {% if has_next %}<a class="text-cyan-600 hover:underline" href="{{ next_url }}">下一页 &rarr;</a>{% else %}<span class="text-gray-300">下一页 &rarr;</span>{% endif %}
+    </div>
+</div>
+{% endblock %}

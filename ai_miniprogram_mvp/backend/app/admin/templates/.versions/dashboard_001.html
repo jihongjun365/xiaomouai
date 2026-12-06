@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}仪表盘 - 运营管理后台{% endblock %}
+{% block content %}
+<h1 class="text-xl font-semibold mb-6">概览</h1>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="bg-white rounded-lg shadow p-5">
+        <div class="text-sm text-gray-500">用户总数</div>
+        <div class="text-3xl font-bold mt-2">{{ total_users }}</div>
+    </div>
+    <div class="bg-white rounded-lg shadow p-5">
+        <div class="text-sm text-gray-500">今日新增用户</div>
+        <div class="text-3xl font-bold mt-2">{{ new_users_today }}</div>
+    </div>
+    <div class="bg-white rounded-lg shadow p-5">
+        <div class="text-sm text-gray-500">今日对话数</div>
+        <div class="text-3xl font-bold mt-2">{{ conversations_today }}</div>
+    </div>
+    <div class="bg-white rounded-lg shadow p-5">
+        <div class="text-sm text-gray-500">今日积分消耗总量</div>
+        <div class="text-3xl font-bold mt-2">{{ credit_consumed_today }}</div>
+    </div>
+    <div class="bg-white rounded-lg shadow p-5 {% if pending_reject_count > 0 %}border border-red-300{% endif %}">
+        <div class="text-sm text-gray-500">待复核的内容审核拒绝记录数</div>
+        <div class="text-3xl font-bold mt-2 {% if pending_reject_count > 0 %}text-red-600{% endif %}">
+            {{ pending_reject_count }}
+        </div>
+        {% if pending_reject_count > 0 %}
+        <a href="/admin/audit-logs?audit_result=reject" class="text-sm text-cyan-600 hover:underline mt-2 inline-block">
+            去查看 &rarr;
+        </a>
+        {% endif %}
+    </div>
+    <div class="bg-white rounded-lg shadow p-5">
+        <div class="text-sm text-gray-500">今日订单数 / 金额</div>
+        <div class="text-3xl font-bold mt-2">
+            {{ orders_today_count }}
+            <span class="text-base font-normal text-gray-500">单 / ¥{{ "%.2f"|format(orders_today_amount_yuan) }}</span>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}订单详情 - 运营管理后台{% endblock %}
+{% block content %}
+<a href="/admin/orders" class="text-cyan-600 hover:underline text-sm">&larr; 返回订单列表</a>
+
+<h1 class="text-xl font-semibold mt-3 mb-4">订单详情 #{{ order.id }}</h1>
+
+<div class="bg-white rounded-lg shadow p-5 grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
+    <div>
+        <div class="text-gray-500">订单号</div>
+        <div class="font-medium mt-1">{{ order.id }}</div>
+    </div>
+    <div>
+        <div class="text-gray-500">用户ID</div>
+        <div class="mt-1"><a class="text-cyan-600 hover:underline" href="/admin/users/{{ order.user_id }}">{{ order.user_id }}</a></div>
+    </div>
+    <div>
+        <div class="text-gray-500">商品类型</div>
+        <div class="mt-1">{{ order.product_type }}</div>
+    </div>
+    <div>
+        <div class="text-gray-500">商品ID（套餐ID）</div>
+        <div class="mt-1">{{ order.product_id }}</div>
+    </div>
+    <div>
+        <div class="text-gray-500">金额</div>
+        <div class="mt-1 text-lg font-semibold">¥{{ "%.2f"|format(order.amount / 100) }}</div>
+    </div>
+    <div>
+        <div class="text-gray-500">支付渠道</div>
+        <div class="mt-1">{{ order.pay_channel }}</div>
+    </div>
+    <div>
+        <div class="text-gray-500">状态</div>
+        <div class="mt-1">
+            {% if order.status == "paid" %}
+            <span class="text-green-600">已支付</span>
+            {% elif order.status == "pending" %}
+            <span class="text-amber-600">待支付</span>
+            {% elif order.status == "closed" %}
+            <span class="text-gray-400">已关闭</span>
+            {% else %}
+            <span class="text-gray-500">{{ order.status }}</span>
+            {% endif %}
+        </div>
+    </div>
+    <div>
+        <div class="text-gray-500">微信支付交易号</div>
+        <div class="mt-1 font-mono text-xs">{{ order.wx_transaction_id or "-" }}</div>
+    </div>
+    <div>
+        <div class="text-gray-500">创建时间</div>
+        <div class="mt-1">{{ order.created_at }}</div>
+    </div>
+    <div>
+        <div class="text-gray-500">支付时间</div>
+        <div class="mt-1">{{ order.paid_at or "-" }}</div>
+    </div>
+</div>
+{% endblock %}

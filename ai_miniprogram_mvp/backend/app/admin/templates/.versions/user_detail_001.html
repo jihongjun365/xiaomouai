@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}用户详情 - 运营管理后台{% endblock %}
+{% block content %}
+<a href="/admin/users" class="text-cyan-600 hover:underline text-sm">&larr; 返回用户列表</a>
+
+<h1 class="text-xl font-semibold mt-3 mb-4">用户详情 #{{ user.id }}</h1>
+
+<div class="bg-white rounded-lg shadow p-5 mb-6 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+    <div>
+        <div class="text-gray-500">昵称</div>
+        <div class="font-medium mt-1">{{ user.nickname or "-" }}</div>
+    </div>
+    <div>
+        <div class="text-gray-500">openid</div>
+        <div class="font-mono text-xs mt-1">{{ user.openid }}</div>
+    </div>
+    <div>
+        <div class="text-gray-500">积分余额</div>
+        <div class="font-medium mt-1 text-lg">{{ user.credit_balance }}</div>
+    </div>
+    <div>
+        <div class="text-gray-500">状态</div>
+        <div class="mt-1">
+            {% if user.status == 1 %}
+            <span class="text-green-600">正常</span>
+            {% else %}
+            <span class="text-gray-400">禁用</span>
+            {% endif %}
+        </div>
+    </div>
+    <div>
+        <div class="text-gray-500">注册时间</div>
+        <div class="mt-1">{{ user.created_at }}</div>
+    </div>
+    <div>
+        <div class="text-gray-500">最近更新</div>
+        <div class="mt-1">{{ user.updated_at }}</div>
+    </div>
+</div>
+
+<h2 class="text-lg font-semibold mb-3">最近积分流水（最多20条）</h2>
+<div class="bg-white rounded-lg shadow overflow-hidden">
+    <table class="w-full text-sm">
+        <thead class="bg-gray-100 text-gray-600">
+            <tr>
+                <th class="text-left px-4 py-2">时间</th>
+                <th class="text-left px-4 py-2">类型</th>
+                <th class="text-left px-4 py-2">变动金额</th>
+                <th class="text-left px-4 py-2">变动后余额</th>
+                <th class="text-left px-4 py-2">备注</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ledger in ledgers %}
+            <tr class="border-t border-gray-100">
+                <td class="px-4 py-2">{{ ledger.created_at }}</td>
+                <td class="px-4 py-2">{{ ledger.type }}</td>
+                <td class="px-4 py-2 {% if ledger.amount < 0 %}text-red-600{% else %}text-green-600{% endif %}">
+                    {{ ledger.amount }}
+                </td>
+                <td class="px-4 py-2">{{ ledger.balance_after }}</td>
+                <td class="px-4 py-2">{{ ledger.remark or "-" }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="px-4 py-6 text-center text-gray-400">暂无流水记录</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
