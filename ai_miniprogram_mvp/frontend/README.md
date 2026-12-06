@@ -149,9 +149,16 @@ npm run dev:h5          # 打开 http://localhost:5173
 ```
 
 要点：
-- `utils/config.ts` 里的 `H5_DEV_PROXY_MODE = true` 时，H5 请求走同源 `/api/...`，由
-  `vite.config.ts` 的 devServer.proxy 转发到 `http://127.0.0.1:8000`（可用环境变量
+- `utils/config.ts` 里的 `H5_DEV_PROXY_MODE = true` 时，H5 请求走同源 `/__backend__/api/...`，由
+  `vite.config.ts` 的 devServer.proxy 去掉前缀后转发到 `http://127.0.0.1:8000`（可用环境变量
   `BACKEND_ORIGIN` 覆盖），避免浏览器直连回环地址导致的跨域问题；编译到 `mp-weixin` 时不受影响。
+- 不能直接把 `/api` 加进 proxy：本前端源码目录本身就叫 `api/`（`api/auth.ts` 等），
+  `import '@/api/auth'` 编译后是 `/api/auth.ts`，一并代理会让模块请求 404、页面白屏。
+- `vite.config.ts` 里必须保留 `optimizeDeps.exclude: ['uview-plus']`：uview-plus 靠
+  `import.meta.glob` 注册组件，一旦被 esbuild 预打包成 CJS，H5 端会报
+  `Received '\x00uview-plus'`（null byte path）并导致整页只剩错误遮罩。
+- UI 库锁定 `uview-plus@3.6.29`：3.8.x 的 npm 包在 npm 安装方式下会给 `theme.scss`
+  带来条件编译截断、个别组件缺 `@mixin background` 等问题，H5 编译直接报错。
 - 浏览器里没有 `wx.login`，`store/user.ts` 在 H5 下会用一段持久化在本地存储里的随机 code 调
   `/api/auth/wx-login`；后端 `PREVIEW_MODE=true` 会把它映射成确定性的假 openid，刷新后仍是同一账号。
 - 流式对话在 H5 下没有 `enableChunked`，会退化为“等完整响应 + 本地打字机回放”（见 `utils/sse.ts`）。

@@ -7,6 +7,20 @@
 $brand-color: #4a6cf7;
 $brand-color-light: #eef1ff;
 
+/* ---------------------------------------------------------------
+ * uview-plus 主题变量（$u-*）与 flex mixin
+ *
+ * uni.scss 会被 uni-app 编译器自动注入到每个页面/组件的 <style> 里，因此
+ * uview-plus 官方要求在这里引入它的 theme.scss，否则组件内部的
+ * $u-main-color / $u-primary 等变量、@include flex() 之类的 mixin 会因为
+ * 未定义而编译报错（H5 与小程序端都会出现）。
+ *
+ * 注意：这里锁定的是 uview-plus 3.6.29。3.8.x 的 npm 包用 /* #ifdef APP-NVUE *​/
+ * 给 theme.scss 做了条件编译（见 styles/uview-vars.scss 顶部说明），npm 安装
+ * 方式下会导致变量被截断，且个别组件缺失 @mixin background，因此不升级到 3.8。
+ * --------------------------------------------------------------- */
+@import 'uview-plus/theme.scss';
+
 // 用户消息气泡 / AI 消息气泡颜色
 $bubble-user-bg: #4a6cf7;
 $bubble-user-color: #ffffff;
