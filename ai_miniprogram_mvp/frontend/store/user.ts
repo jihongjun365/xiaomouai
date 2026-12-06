@@ -5,7 +5,8 @@ import { defineStore } from 'pinia'
 import { getPreviewAccounts, previewLogin, wxLogin, type PreviewAccount } from '@/api/auth'
 import { getMe, type UserOut } from '@/api/user'
 import { getBalance } from '@/api/credit'
-import { clearToken, getToken, setToken } from '@/utils/request'
+import { clearToken, getToken, setAuthRecoveryHandler, setToken } from '@/utils/request'
+import { getItem, setItem } from '@/utils/storage'
 
 interface UserState {
   token: string
@@ -77,24 +78,49 @@ export const useUserStore = defineStore('user', {
       }
 
       // 没有微信环境：走预览模式模拟登录。
-      // account 持久化在本地，保证同一浏览器刷新后仍是同一个用户（等价于同一个微信 openid）；
-      // 昵称同样按账号缓存，这样静默登录（没带 nickname）时个人中心也能显示"阿蓝"而不是兜底串。
+      // account 尽量持久化到本地（同一浏览器刷新后仍是同一个用户，等价于同一个微信 openid）；
+      // 但存储可能被浏览器拦截（第三方 iframe / 隐身模式），所以内存里的值同样有效。
       const ACCOUNT_KEY = 'ai_app_preview_account'
-      const account = payload?.account || (uni.getStorageSync(ACCOUNT_KEY) as string) || 'preview-demo-a'
-      uni.setStorageSync(ACCOUNT_KEY, account)
+      const account = payload?.account || getItem(ACCOUNT_KEY) || 'preview-demo-a'
+      setItem(ACCOUNT_KEY, account)
       const NICKNAME_KEY = `ai_app_nickname_${account}`
       if (payload?.nickname) {
-        uni.setStorageSync(NICKNAME_KEY, payload.nickname)
+        setItem(NICKNAME_KEY, payload.nickname)
       }
       const data = await previewLogin({
         account,
-        nickname: payload?.nickname || (uni.getStorageSync(NICKNAME_KEY) as string) || undefined,
+        nickname: payload?.nickname || getItem(NICKNAME_KEY) || undefined,
         avatar_url: payload?.avatar_url,
       })
       this.token = data.access_token
       setToken(data.access_token)
       await this.fetchUserInfo()
       return data
+    },
+
+    /**
+     * 自动重新登录（用于：启动时本地没有 token，或 token 失效后收到 401）。
+     *
+     * 场景：预览面板是第三方 iframe，浏览器可能直接拦截 localStorage，
+     * 导致"这次刷新后读不到上次的 token"。这时不需要用户手动点登录，
+     * 直接用上次的演示账号重新换一个 JWT 即可恢复登录态。
+     *
+     * 只在"之前确实登录过"（内存或存储里还有账号信息）时才自动调用，
+     * 否则保持未登录状态，交给登录页引导用户主动登录。
+     */
+    async reLoginIfPossible(): Promise<boolean> {
+      const account = getItem('ai_app_preview_account')
+      if (!account) return false
+      try {
+        const data = await previewLogin({ account })
+        this.token = data.access_token
+        setToken(data.access_token)
+        await this.fetchUserInfo()
+        return true
+      } catch (e) {
+        console.warn('[user] 自动重新登录失败', e)
+        return false
+      }
     },
 
     /** 预览模式下可一键登录的演示账号列表（非预览模式会 404，此处静默降级为 null）。*/
@@ -129,4 +155,11 @@ export const useUserStore = defineStore('user', {
       clearToken()
     },
   },
+})
+
+// 把"自动恢复登录态"注册给 utils/request.ts：任何请求收到 401 时先尝试用上次的演示账号
+// 重新换 JWT（存储被拦截 / token 过期时尤其有用），恢复失败才跳登录页。
+setAuthRecoveryHandler(async () => {
+  const userStore = useUserStore()
+  return userStore.reLoginIfPossible()
 })

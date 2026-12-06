@@ -9,6 +9,7 @@
  * 这里统一做了兼容解析。
  */
 import { BASE_URL, REQUEST_TIMEOUT, STORAGE_KEYS } from './config'
+import { getItem, removeItem, setItem } from './storage'
 
 export interface ApiError {
   statusCode: number
@@ -31,21 +32,34 @@ interface RequestOptions {
   silent?: boolean
 }
 
-/** 从本地缓存中读取 token。*/
+/**
+ * 401 时的"自动恢复登录态"钩子。
+ *
+ * 由 store/user.ts 在模块加载时注册（`setAuthRecoveryHandler`），返回 true 表示已恢复。
+ * 用注册回调而不是在这里直接 import store，是为了避免 request <-> store 的循环依赖
+ * （store 依赖 request 发请求，request 又需要 store 的状态方法）。
+ */
+let authRecoveryHandler: (() => Promise<boolean>) | null = null
+
+export function setAuthRecoveryHandler(handler: () => Promise<boolean>): void {
+  authRecoveryHandler = handler
+}
+
+/**
+ * token 读写统一走 utils/storage.ts：
+ * 内存优先 + 平台存储尽力而为，避免在第三方 iframe（预览面板）/ 隐身模式下
+ * localStorage 被拦截导致 token 写不进去、后续请求全部 401（看起来就是"登录不了"）。
+ */
 export function getToken(): string {
-  try {
-    return uni.getStorageSync(STORAGE_KEYS.TOKEN) || ''
-  } catch {
-    return ''
-  }
+  return getItem(STORAGE_KEYS.TOKEN)
 }
 
 export function setToken(token: string): void {
-  uni.setStorageSync(STORAGE_KEYS.TOKEN, token)
+  setItem(STORAGE_KEYS.TOKEN, token)
 }
 
 export function clearToken(): void {
-  uni.removeStorageSync(STORAGE_KEYS.TOKEN)
+  removeItem(STORAGE_KEYS.TOKEN)
 }
 
 /** 将 query 参数拼接到 url 上。*/
@@ -124,7 +138,16 @@ export function request<T = unknown>(options: RequestOptions): Promise<T> {
         }
         const { code, message } = parseErrorMessage(res.data, `请求失败（${status}）`)
         if (status === 401) {
-          if (!skipAuthRedirect) redirectToLogin()
+          // token 失效/丢失：先给一次自动重登的机会（预览模式下用上次的演示账号重新换 JWT），
+          // 失败才跳登录页。这样即使存储被浏览器拦截、token 过期，也不会一进来就"被登出"。
+          // 具体重登逻辑由 store 通过 setAuthRecoveryHandler 注册进来，避免 request <-> store 循环依赖。
+          if (!skipAuthRedirect) {
+            Promise.resolve(authRecoveryHandler ? authRecoveryHandler() : false)
+              .then((restored) => {
+                if (!restored) redirectToLogin()
+              })
+              .catch(() => redirectToLogin())
+          }
           reject({ statusCode: status, code, message } as ApiError)
           return
         }

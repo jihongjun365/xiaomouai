@@ -2,13 +2,22 @@
 import { onLaunch, onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '@/store/user'
 
-// 小程序启动时尝试静默登录（wx.login -> 后端 /api/auth/wx-login），
-// 便于首次进入即可直接使用，无需每个页面单独判断登录态。
+// 启动时恢复登录态，优先顺序：
+// 1. 本地已有 token -> 直接刷新用户信息（正常情况）；
+// 2. 本地没有 token，但之前登录过 -> 用上次的演示账号自动重新登录。
+//    预览面板是第三方 iframe，浏览器可能拦截 localStorage，刷新后读不到上次的 token，
+//    这时自动重登可以避免"一打开就 401、看起来像登录不上"；
+// 3. 都没命中 -> 保持未登录，交给登录页引导用户主动登录。
 onLaunch(() => {
   const userStore = useUserStore()
-  userStore.silentLogin().catch((err) => {
-    console.warn('[App] 静默登录失败，稍后将在需要登录的页面引导用户手动登录', err)
-  })
+  userStore
+    .silentLogin()
+    .catch(async () => {
+      const restored = await userStore.reLoginIfPossible()
+      if (!restored) {
+        console.warn('[App] 尚未登录，将在登录页引导用户主动登录')
+      }
+    })
 })
 
 onShow(() => {
