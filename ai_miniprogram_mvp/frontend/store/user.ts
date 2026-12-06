@@ -2,7 +2,7 @@
  * store/user.ts —— 用户 / 登录态 / 积分余额 全局状态（Pinia）。
  */
 import { defineStore } from 'pinia'
-import { wxLogin } from '@/api/auth'
+import { getPreviewAccounts, previewLogin, wxLogin, type PreviewAccount } from '@/api/auth'
 import { getMe, type UserOut } from '@/api/user'
 import { getBalance } from '@/api/credit'
 import { clearToken, getToken, setToken } from '@/utils/request'
@@ -46,32 +46,65 @@ export const useUserStore = defineStore('user', {
         await this.fetchUserInfo()
         return
       }
-      // 微信小程序 / App 走真实 uni.login；H5 浏览器里没有微信登录能力（uni.login 会失败），
-      // 这里用一段存在 localStorage 的稳定随机 code 代替，后端预览模式（PREVIEW_MODE=true）
-      // 会用该 code 生成确定性的假 openid，因此刷新页面后仍是同一个账号。
+      const data = await this.wechatLogin()
+      this.token = data.access_token
+      setToken(data.access_token)
+      await this.fetchUserInfo()
+    },
+
+    /**
+     * 「微信一键登录」的真实实现：微信小程序里走 wx.login 换 code，
+     * 没有微信环境（浏览器 H5 预览）时自动降级到后端的预览模式模拟登录。
+     *
+     * 为什么要降级：wx.login 只存在于微信小程序运行时，浏览器里调用会直接失败
+     * （uni.login:fail method 'uni.login' not supported），而预览页是跑在浏览器里的，
+     * 所以需要一个与真实登录"同构"的替代入口：后端 /api/auth/preview-login 会用
+     * 演示账号生成确定性 openid，再走完全相同的"查/建用户 + 签发 JWT"逻辑。
+     */
+    async wechatLogin(payload?: { account?: string; nickname?: string; avatar_url?: string }) {
       let code = ''
       try {
         const loginRes = await uni.login({ provider: 'weixin' } as UniNamespace.LoginOptions)
         // uni.login 在不同平台返回结构略有差异，微信小程序下为 { code }
         code = (loginRes as unknown as { code?: string }).code || ''
       } catch (e) {
-        console.warn('[user] uni.login 不可用，尝试非微信环境登录兜底', e)
+        // 浏览器等无微信环境，属预期情况，不当作错误抛给用户
+        console.info('[user] 当前环境没有微信登录能力，改用预览模式模拟登录', e)
       }
-      // #ifdef H5
-      if (!code) {
-        const KEY = 'ai_app_h5_preview_code'
-        code = uni.getStorageSync(KEY) || ''
-        if (!code) {
-          code = `h5preview_${Math.random().toString(36).slice(2, 12)}`
-          uni.setStorageSync(KEY, code)
-        }
+
+      if (code) {
+        return wxLogin(code)
       }
-      // #endif
-      if (!code) throw new Error('wx.login 未返回 code')
-      const data = await wxLogin(code)
+
+      // 没有微信环境：走预览模式模拟登录。
+      // account 持久化在本地，保证同一浏览器刷新后仍是同一个用户（等价于同一个微信 openid）；
+      // 昵称同样按账号缓存，这样静默登录（没带 nickname）时个人中心也能显示"阿蓝"而不是兜底串。
+      const ACCOUNT_KEY = 'ai_app_preview_account'
+      const account = payload?.account || (uni.getStorageSync(ACCOUNT_KEY) as string) || 'preview-demo-a'
+      uni.setStorageSync(ACCOUNT_KEY, account)
+      const NICKNAME_KEY = `ai_app_nickname_${account}`
+      if (payload?.nickname) {
+        uni.setStorageSync(NICKNAME_KEY, payload.nickname)
+      }
+      const data = await previewLogin({
+        account,
+        nickname: payload?.nickname || (uni.getStorageSync(NICKNAME_KEY) as string) || undefined,
+        avatar_url: payload?.avatar_url,
+      })
       this.token = data.access_token
       setToken(data.access_token)
       await this.fetchUserInfo()
+      return data
+    },
+
+    /** 预览模式下可一键登录的演示账号列表（非预览模式会 404，此处静默降级为 null）。*/
+    async fetchPreviewAccounts(): Promise<PreviewAccount[]> {
+      try {
+        const res = await getPreviewAccounts()
+        return res.accounts
+      } catch {
+        return []
+      }
     },
 
     /** 拉取 /api/users/me，并顺带同步积分余额字段。*/

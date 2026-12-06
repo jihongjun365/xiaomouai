@@ -50,6 +50,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# 真实登录链路始终可用；预览模式下 auth 路由里另外两个演示账号接口才会实际生效
+# （见 app/api/auth.py 顶部说明：非预览模式下它们直接返回 404，生产环境不会暴露）。
 app.include_router(auth.router)
 app.include_router(conversations.router)
 app.include_router(credits.router)
